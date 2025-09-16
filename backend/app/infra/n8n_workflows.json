@@ -1,0 +1,417 @@
+{
+  "name": "JobYaari Automation Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "cron-trigger-1",
+      "name": "Daily Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trigger-automation",
+        "options": {}
+      },
+      "id": "webhook-trigger-1",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 480],
+      "webhookId": "trigger-automation"
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/status",
+        "options": {}
+      },
+      "id": "health-check-1",
+      "name": "Backend Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [460, 390]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "healthy"
+            }
+          ]
+        }
+      },
+      "id": "health-check-condition-1",
+      "name": "Health Check OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [680, 390]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/collect-trends",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "limit",
+              "value": "10"
+            },
+            {
+              "name": "region",
+              "value": "IN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "collect-trends-1",
+      "name": "Collect Google Trends",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [900, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "id": "trends-success-check-1",
+      "name": "Trends Collected?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1120, 300]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/run-gpt1",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "categorize_trends"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "categorize-content-1",
+      "name": "Categorize Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1340, 220]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "id": "categorization-success-1",
+      "name": "Categorization OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [1560, 220]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "approval-required",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "approval-webhook-1",
+      "name": "Wait for Approval",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [1780, 140],
+      "webhookId": "approval-required"
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/run-gpt2",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "action",
+              "value": "generate_content"
+            },
+            {
+              "name": "platforms",
+              "value": "instagram,youtube,blog"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "generate-content-1",
+      "name": "Generate Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [2000, 140]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "success"
+            }
+          ]
+        }
+      },
+      "id": "content-success-check-1",
+      "name": "Content Generated?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [2220, 140]
+    },
+    {
+      "parameters": {
+        "url": "http://localhost:8000/status",
+        "options": {}
+      },
+      "id": "final-status-1",
+      "name": "Final Status Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [2440, 60]
+    },
+    {
+      "parameters": {},
+      "id": "success-notification-1",
+      "name": "Success: Automation Complete",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2660, 60]
+    },
+    {
+      "parameters": {},
+      "id": "health-error-1",
+      "name": "Error: Health Check Failed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [900, 480]
+    },
+    {
+      "parameters": {},
+      "id": "trends-error-1",
+      "name": "Error: Trends Collection Failed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1340, 380]
+    },
+    {
+      "parameters": {},
+      "id": "categorization-error-1",
+      "name": "Error: Categorization Failed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1780, 300]
+    },
+    {
+      "parameters": {},
+      "id": "content-error-1",
+      "name": "Error: Content Generation Failed",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [2440, 220]
+    }
+  ],
+  "connections": {
+    "Daily Trigger": {
+      "main": [
+        [
+          {
+            "node": "Backend Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Backend Health Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Backend Health Check": {
+      "main": [
+        [
+          {
+            "node": "Health Check OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health Check OK?": {
+      "main": [
+        [
+          {
+            "node": "Collect Google Trends",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Health Check Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect Google Trends": {
+      "main": [
+        [
+          {
+            "node": "Trends Collected?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trends Collected?": {
+      "main": [
+        [
+          {
+            "node": "Categorize Content",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Trends Collection Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Categorize Content": {
+      "main": [
+        [
+          {
+            "node": "Categorization OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Categorization OK?": {
+      "main": [
+        [
+          {
+            "node": "Wait for Approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Categorization Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Approval": {
+      "main": [
+        [
+          {
+            "node": "Generate Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Content": {
+      "main": [
+        [
+          {
+            "node": "Content Generated?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Content Generated?": {
+      "main": [
+        [
+          {
+            "node": "Final Status Check",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Error: Content Generation Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Final Status Check": {
+      "main": [
+        [
+          {
+            "node": "Success: Automation Complete",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "versionId": "1",
+  "id": "jobyaari-automation-workflow"
+}
